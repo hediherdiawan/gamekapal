@@ -127,12 +127,13 @@ fun ArenaPlayScreen(
                 compactView = compactMode,
                 timeSec = renderTimeSec
             )
+            val isHostRole = role == SessionRole.LAN_HOST || role == SessionRole.ONLINE_HOST
             ArenaHudOverlay(
                 snapshot = snapshot,
                 localPlayerId = localPlayerId,
                 settings = settings,
                 compact = compactMode,
-                isHost = role == SessionRole.LAN_HOST,
+                isHost = isHostRole,
                 onMoveJoystick = onMoveJoystick,
                 onAimJoystick = onAimJoystick,
                 onBoostChanged = onBoostChanged,
@@ -141,7 +142,7 @@ fun ArenaPlayScreen(
             )
 
             // Warmup Official Match Start Action for Host
-            if (snapshot.isWarmup && role == SessionRole.LAN_HOST) {
+            if (snapshot.isWarmup && isHostRole) {
                 Button(
                     onClick = onStartOfficialFromWarmup,
                     colors = ButtonDefaults.buttonColors(containerColor = GoldSolar, contentColor = SkyDeep),

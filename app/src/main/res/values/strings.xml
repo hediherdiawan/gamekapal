@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Skyshift Arena</string>
-    <string name="tagline_menu">ARKADE UDARA 360° • MULTIPLAYER LAN</string>
+    <string name="tagline_menu">ARKADE UDARA 360° • ONLINE &amp; LAN</string>
+    <string name="menu_online_play">Main Online</string>
     <string name="menu_create_room">Buat Room</string>
     <string name="menu_join_room">Gabung Room</string>
     <string name="menu_practice">Latihan</string>

@@ -133,14 +133,20 @@ fun MatchSummaryScreen(
             ) {
                 Text("Keluar ke Menu")
             }
-            if (role == SessionRole.LAN_HOST || role == SessionRole.PRACTICE) {
+            if (role == SessionRole.LAN_HOST || role == SessionRole.ONLINE_HOST || role == SessionRole.PRACTICE) {
                 Spacer(Modifier.width(12.dp))
                 Button(
                     onClick = onRematch,
                     colors = ButtonDefaults.buttonColors(containerColor = CyanElectric, contentColor = SkyDeep),
                     modifier = Modifier.height(48.dp).testTag("summary_rematch")
                 ) {
-                    Text(if (role == SessionRole.LAN_HOST) "Pertandingan Ulang (Lobi)" else "Main Lagi")
+                    Text(
+                        if (role == SessionRole.LAN_HOST || role == SessionRole.ONLINE_HOST) {
+                            "Pertandingan Ulang (Lobi)"
+                        } else {
+                            "Main Lagi"
+                        }
+                    )
                 }
             }
         }

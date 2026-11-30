@@ -27,9 +27,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,24 +39,39 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.model.AppVersionInfo
 import com.example.model.PeerVersionNotice
+import com.example.network.ConnectionStatus
+import com.example.network.OnlineMultiplayerRepository
+import com.example.network.attemptAutoSignIn
+import com.example.network.authStateFlow
+import com.example.network.signOutFromGoogle
 import com.example.ui.AppScreen
 import com.example.ui.GameViewModel
+import com.example.ui.OnlineViewModel
+import com.example.ui.SessionRole
 import com.example.ui.screens.ArenaPlayScreen
 import com.example.ui.screens.HangarScreen
 import com.example.ui.screens.JoinRoomScreen
 import com.example.ui.screens.LobbyScreen
 import com.example.ui.screens.MainMenuScreen
 import com.example.ui.screens.MatchSummaryScreen
+import com.example.ui.screens.OnlineAuthScreen
+import com.example.ui.screens.OnlineHubScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.CyanElectric
 import com.example.ui.theme.GoldSolar
 import com.example.ui.theme.SkyDeep
 import com.example.ui.theme.SkyPanel
 import com.example.ui.theme.SkyshiftArenaTheme
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
@@ -74,6 +91,21 @@ class MainActivity : ComponentActivity() {
             val clientStatus by vm.clientConnectionStatus.collectAsStateWithLifecycle()
             val clientPingMs by vm.clientPingMs.collectAsStateWithLifecycle()
             val context = LocalContext.current
+            val credentialManager = remember(context) { CredentialManager.create(context) }
+            val authScope = rememberCoroutineScope()
+            val currentUser by Firebase.auth.authStateFlow().collectAsStateWithLifecycle(
+                initialValue = Firebase.auth.currentUser
+            )
+
+            LaunchedEffect(Unit) {
+                attemptAutoSignIn(
+                    context = context,
+                    credentialManager = credentialManager,
+                    onAuthSuccess = {},
+                    onUnauthenticated = {},
+                    scope = authScope
+                )
+            }
 
             val shareLanUpdate: () -> Unit = {
                 val url = vm.startLanUpdateShare()
@@ -97,6 +129,7 @@ class MainActivity : ComponentActivity() {
                         practiceDialogVisible = uiState.practiceDialogVisible,
                         onNicknameChange = { nick -> vm.updateSettings { it.copy(nickname = nick) } },
                         onToggleAutoAim = { enabled -> vm.updateSettings { it.copy(autoAim = enabled) } },
+                        onOpenOnline = { vm.openScreen(AppScreen.ONLINE) },
                         onCreateRoom = { vm.createLanRoom() },
                         onJoinRoom = { vm.openScreen(AppScreen.JOIN) },
                         onOpenPractice = { vm.showPracticeDialog(true) },
@@ -119,6 +152,146 @@ class MainActivity : ComponentActivity() {
                         onShareLanUpdate = shareLanUpdate,
                         onBack = { vm.navigateBack() }
                     )
+                    AppScreen.ONLINE -> {
+                        val user = currentUser
+                        if (user == null) {
+                            OnlineAuthScreen(
+                                onAuthSuccess = {},
+                                onBack = { vm.navigateBack() }
+                            )
+                        } else {
+                            key(user.uid) {
+                                val onlineVm: OnlineViewModel = viewModel(
+                                    key = user.uid,
+                                    factory = viewModelFactory {
+                                        initializer {
+                                            val appCtx = context.applicationContext
+                                            val db = FirebaseFirestore.getInstance(
+                                                appCtx.getString(R.string.firestore_database_id)
+                                            )
+                                            val repo = OnlineMultiplayerRepository(db = db)
+                                            OnlineViewModel(
+                                                repo = repo,
+                                                currentUserId = user.uid,
+                                                soundEngine = vm.soundEngine,
+                                                settingsFlow = vm.settings
+                                            )
+                                        }
+                                    }
+                                )
+                                val onlineUiState by onlineVm.uiState.collectAsStateWithLifecycle()
+                                val onlineSnapshot by onlineVm.snapshot.collectAsStateWithLifecycle()
+                                val publicRoomsState by onlineVm.publicRoomsState.collectAsStateWithLifecycle()
+                                val userProfile by onlineVm.userProfile.collectAsStateWithLifecycle()
+                                val isOnlineBusy by onlineVm.busy.collectAsStateWithLifecycle()
+                                val onlineError by onlineVm.errorMessage.collectAsStateWithLifecycle()
+
+                                LaunchedEffect(settings, onlineUiState.role) {
+                                    if (onlineUiState.role == SessionRole.ONLINE_HOST ||
+                                        onlineUiState.role == SessionRole.ONLINE_CLIENT
+                                    ) {
+                                        onlineVm.syncProfileChangesInLobby(settings)
+                                    }
+                                }
+
+                                when {
+                                    onlineUiState.role == SessionRole.NONE || onlineUiState.screen == AppScreen.MENU -> {
+                                        OnlineHubScreen(
+                                            accountLabel = user.displayName?.takeIf { it.isNotBlank() }
+                                                ?: user.email?.takeIf { it.isNotBlank() }
+                                                ?: "Akun Google",
+                                            settings = settings,
+                                            userProfile = userProfile,
+                                            roomsState = publicRoomsState,
+                                            isBusy = isOnlineBusy,
+                                            errorMessage = onlineError,
+                                            onDismissError = { onlineVm.clearError() },
+                                            onCreateRoom = { publicRoom -> onlineVm.createOnlineRoom(publicRoom) },
+                                            onJoinByCode = { code -> onlineVm.joinOnlineRoom(code) },
+                                            onSignOut = {
+                                                onlineVm.leaveOnlineRoom()
+                                                signOutFromGoogle(
+                                                    credentialManager = credentialManager,
+                                                    scope = authScope
+                                                )
+                                            },
+                                            onBack = { vm.navigateBack() }
+                                        )
+                                    }
+                                    onlineUiState.screen == AppScreen.LOBBY -> {
+                                        LobbyScreen(
+                                            uiState = onlineUiState,
+                                            clientPingMs = 0,
+                                            onUpdateConfig = { onlineVm.updateHostLobbyConfig(it) },
+                                            onAssignSlotTeam = { pid, team -> onlineVm.assignLobbySlotTeam(pid, team) },
+                                            onResetCustomTeams = { onlineVm.resetLobbyTeams() },
+                                            onToggleTeam = { onlineVm.toggleClientTeam() },
+                                            onToggleReady = { onlineVm.toggleClientReady() },
+                                            onStartWarmup = { onlineVm.startWarmup() },
+                                            onStartMatch = { onlineVm.startOfficialMatch() },
+                                            onRefreshIp = {},
+                                            onShareLanUpdate = shareLanUpdate,
+                                            onToggleOnlineVisibility = { onlineVm.togglePublicRoomVisibility() },
+                                            onLeaveRoom = { onlineVm.leaveOnlineRoom() }
+                                        )
+                                    }
+                                    onlineUiState.screen == AppScreen.ARENA -> {
+                                        ArenaPlayScreen(
+                                            snapshot = onlineSnapshot,
+                                            localPlayerId = onlineUiState.localPlayerId,
+                                            role = onlineUiState.role,
+                                            settings = settings,
+                                            compactMode = effectiveCompactMode,
+                                            connectionStatus = ConnectionStatus.Disconnected,
+                                            onMoveJoystick = { x, y -> onlineVm.onMoveJoystick(x, y) },
+                                            onAimJoystick = { x, y, f -> onlineVm.onAimJoystick(x, y, f) },
+                                            onBoostChanged = { onlineVm.onBoostChanged(it) },
+                                            onAbilityTrigger = { onlineVm.onAbilityPressed() },
+                                            onStartOfficialFromWarmup = { onlineVm.startOfficialMatch() },
+                                            onReconnectClient = {},
+                                            onExitMatch = { onlineVm.exitMatch() }
+                                        )
+                                    }
+                                    onlineUiState.screen == AppScreen.SUMMARY -> {
+                                        val summary = onlineUiState.matchSummary
+                                        if (summary != null) {
+                                            MatchSummaryScreen(
+                                                summary = summary,
+                                                role = onlineUiState.role,
+                                                onRematch = { onlineVm.rematchFromSameLobby() },
+                                                onExitToMenu = { onlineVm.returnToLobbyOrBrowserFromSummary() }
+                                            )
+                                        } else {
+                                            onlineVm.leaveOnlineRoom()
+                                        }
+                                    }
+                                    else -> {
+                                        OnlineHubScreen(
+                                            accountLabel = user.displayName?.takeIf { it.isNotBlank() }
+                                                ?: user.email?.takeIf { it.isNotBlank() }
+                                                ?: "Akun Google",
+                                            settings = settings,
+                                            userProfile = userProfile,
+                                            roomsState = publicRoomsState,
+                                            isBusy = isOnlineBusy,
+                                            errorMessage = onlineError,
+                                            onDismissError = { onlineVm.clearError() },
+                                            onCreateRoom = { publicRoom -> onlineVm.createOnlineRoom(publicRoom) },
+                                            onJoinByCode = { code -> onlineVm.joinOnlineRoom(code) },
+                                            onSignOut = {
+                                                onlineVm.leaveOnlineRoom()
+                                                signOutFromGoogle(
+                                                    credentialManager = credentialManager,
+                                                    scope = authScope
+                                                )
+                                            },
+                                            onBack = { vm.navigateBack() }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                     AppScreen.JOIN -> JoinRoomScreen(
                         discoveredRooms = discoveredRooms,
                         isDiscovering = isDiscovering,

@@ -24,8 +24,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -45,7 +48,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.filled.Share
 import com.example.model.AppVersionInfo
 import com.example.model.ArenaId
 import com.example.model.BotDifficulty
@@ -77,10 +79,12 @@ fun LobbyScreen(
     onStartMatch: () -> Unit,
     onRefreshIp: () -> Unit,
     onShareLanUpdate: () -> Unit = {},
+    onToggleOnlineVisibility: () -> Unit = {},
     onLeaveRoom: () -> Unit
 ) {
     BackHandler { onLeaveRoom() }
-    val isHost = uiState.role == SessionRole.LAN_HOST
+    val isOnline = uiState.role == SessionRole.ONLINE_HOST || uiState.role == SessionRole.ONLINE_CLIENT
+    val isHost = uiState.role == SessionRole.LAN_HOST || uiState.role == SessionRole.ONLINE_HOST
     val cfg = uiState.lobbyConfig
     val humanCount = uiState.lobbySlots.count { !it.isBot }
     val botCount = uiState.lobbySlots.count { it.isBot }
@@ -105,7 +109,12 @@ fun LobbyScreen(
                 }
                 Column {
                     Text(
-                        text = if (isHost) "LOBI HOST LAN" else "LOBI MULTIPLAYER LAN",
+                        text = when {
+                            isOnline && isHost -> "LOBI HOST ONLINE"
+                            isOnline -> "LOBI MULTIPLAYER ONLINE"
+                            isHost -> "LOBI HOST LAN"
+                            else -> "LOBI MULTIPLAYER LAN"
+                        },
                         style = MaterialTheme.typography.headlineMedium,
                         color = Color.White
                     )
@@ -122,7 +131,7 @@ fun LobbyScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = GoldSolar
                 )
-                if (!isHost) {
+                if (!isHost && !isOnline) {
                     Text("Ping: ${clientPingMs} ms", style = MaterialTheme.typography.labelLarge, color = EmeraldRepair)
                 }
             }
@@ -200,38 +209,70 @@ fun LobbyScreen(
                     modifier = Modifier.padding(10.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    // Connection QR & IP Card
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (isHost && uiState.qrBitmap != null) {
-                            Image(
-                                bitmap = uiState.qrBitmap,
-                                contentDescription = "QR Kode Room",
-                                modifier = Modifier.size(86.dp)
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("ALAMAT SERVER LAN", style = MaterialTheme.typography.labelSmall, color = GoldSolar)
-                            Text("IP: ${uiState.hostIp}  •  Port: ${uiState.hostPort}", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                            Text("Kode Room: ${cfg.roomCode}", style = MaterialTheme.typography.titleLarge, color = CyanElectric)
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                if (isHost) {
-                                    OutlinedButton(onClick = onRefreshIp, modifier = Modifier.height(48.dp)) {
-                                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Refresh IP", style = MaterialTheme.typography.labelSmall)
-                                    }
-                                }
+                    // Connection Card (Online Firebase Room vs LAN QR & IP)
+                    if (isOnline) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("ROOM ONLINE FIREBASE", style = MaterialTheme.typography.labelSmall, color = GoldSolar)
+                                Text("Kode Room: ${cfg.roomCode}", style = MaterialTheme.typography.headlineMedium, color = CyanElectric)
+                                Text(
+                                    text = if (uiState.onlinePublicRoom) "Publik • Muncul di daftar room online" else "Privat • Hanya lewat kode room",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = EmeraldRepair
+                                )
+                            }
+                            if (isHost) {
                                 OutlinedButton(
-                                    onClick = onShareLanUpdate,
-                                    modifier = Modifier.height(48.dp).testTag("btn_lobby_share_update")
+                                    onClick = onToggleOnlineVisibility,
+                                    modifier = Modifier.height(48.dp).testTag("btn_toggle_online_visibility")
                                 ) {
-                                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Icon(
+                                        imageVector = if (uiState.onlinePublicRoom) Icons.Default.Public else Icons.Default.Lock,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Kirim Update", style = MaterialTheme.typography.labelSmall)
+                                    Text(if (uiState.onlinePublicRoom) "Publik" else "Privat", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (isHost && uiState.qrBitmap != null) {
+                                Image(
+                                    bitmap = uiState.qrBitmap,
+                                    contentDescription = "QR Kode Room",
+                                    modifier = Modifier.size(86.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("ALAMAT SERVER LAN", style = MaterialTheme.typography.labelSmall, color = GoldSolar)
+                                Text("IP: ${uiState.hostIp}  •  Port: ${uiState.hostPort}", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                                Text("Kode Room: ${cfg.roomCode}", style = MaterialTheme.typography.titleLarge, color = CyanElectric)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (isHost) {
+                                        OutlinedButton(onClick = onRefreshIp, modifier = Modifier.height(48.dp)) {
+                                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Refresh IP", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        onClick = onShareLanUpdate,
+                                        modifier = Modifier.height(48.dp).testTag("btn_lobby_share_update")
+                                    ) {
+                                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Kirim Update", style = MaterialTheme.typography.labelSmall)
+                                    }
                                 }
                             }
                         }

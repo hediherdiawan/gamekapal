@@ -1,0 +1,355 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Pilot profile and online match statistics scoped to the authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase user UID."
+        },
+        "nickname": {
+          "type": "string",
+          "description": "Pilot display callsign (1-16 chars)."
+        },
+        "selectedAircraftId": {
+          "type": "integer",
+          "description": "Selected aircraft enum id (0-4)."
+        },
+        "matchesPlayed": {
+          "type": "integer",
+          "description": "Total online matches completed."
+        },
+        "totalEliminations": {
+          "type": "integer",
+          "description": "Total online eliminations scored."
+        },
+        "wins": {
+          "type": "integer",
+          "description": "Total online match wins."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "nickname",
+        "selectedAircraftId",
+        "matchesPlayed",
+        "totalEliminations",
+        "wins",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OnlineRoom": {
+      "title": "OnlineRoom",
+      "description": "Online multiplayer room header, match settings, and membership list.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "description": "6-character uppercase room code matching document ID."
+        },
+        "hostUid": {
+          "type": "string",
+          "description": "Firebase UID of the room host."
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Display callsign of the host."
+        },
+        "publicRoom": {
+          "type": "boolean",
+          "description": "True if listed in the public online room browser."
+        },
+        "phase": {
+          "type": "string",
+          "enum": ["LOBBY", "WARMUP", "ARENA", "SUMMARY", "CLOSED"],
+          "description": "Current room lifecycle phase."
+        },
+        "arenaId": {
+          "type": "integer",
+          "description": "Selected ArenaId enum id (0-9)."
+        },
+        "gameModeId": {
+          "type": "integer",
+          "description": "Selected GameMode enum id (0-2)."
+        },
+        "durationSec": {
+          "type": "integer",
+          "description": "Match duration in seconds (0 = unlimited, max 3600)."
+        },
+        "scoreLimit": {
+          "type": "integer",
+          "description": "Match score limit (0 = unlimited, max 100)."
+        },
+        "botCount": {
+          "type": "integer",
+          "description": "AI bot count (0-20)."
+        },
+        "botDifficultyId": {
+          "type": "integer",
+          "description": "BotDifficulty enum id (0-2)."
+        },
+        "tickRate": {
+          "type": "integer",
+          "description": "Authoritative simulation tick rate (15-60)."
+        },
+        "snapshotRate": {
+          "type": "integer",
+          "description": "Snapshot broadcast rate (5-30)."
+        },
+        "maxHumans": {
+          "type": "integer",
+          "description": "Maximum human players (2-8)."
+        },
+        "humanCount": {
+          "type": "integer",
+          "description": "Current human players in room (1-8)."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "List of authenticated UIDs currently in the room (1-8)."
+        },
+        "summaryB64": {
+          "type": "string",
+          "description": "Optional Base64-encoded MatchSummary packet written when match ends."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "roomCode",
+        "hostUid",
+        "hostName",
+        "publicRoom",
+        "phase",
+        "arenaId",
+        "gameModeId",
+        "durationSec",
+        "scoreLimit",
+        "botCount",
+        "botDifficultyId",
+        "tickRate",
+        "snapshotRate",
+        "maxHumans",
+        "humanCount",
+        "memberUids",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OnlinePlayerSlot": {
+      "title": "OnlinePlayerSlot",
+      "description": "Per-player lobby state written by each human participant.",
+      "type": "object",
+      "properties": {
+        "playerUid": {
+          "type": "string",
+          "description": "Authenticated UID of this player."
+        },
+        "hostUid": {
+          "type": "string",
+          "description": "Host UID denormalized from parent room."
+        },
+        "name": {
+          "type": "string",
+          "description": "Pilot callsign (1-18 chars)."
+        },
+        "aircraftId": {
+          "type": "integer",
+          "description": "AircraftType id (0-4)."
+        },
+        "team": {
+          "type": "integer",
+          "description": "Team index (0 = Alpha/Blue, 1 = Beta/Red)."
+        },
+        "ready": {
+          "type": "boolean",
+          "description": "Whether the player is ready in lobby."
+        },
+        "assignedPlayerId": {
+          "type": "integer",
+          "description": "Numeric in-match playerId assigned by host (0 if unassigned, 1-8 when assigned)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "playerUid",
+        "hostUid",
+        "name",
+        "aircraftId",
+        "team",
+        "ready",
+        "assignedPlayerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OnlinePlayerInput": {
+      "title": "OnlinePlayerInput",
+      "description": "Latest real-time control input submitted by a connected player.",
+      "type": "object",
+      "properties": {
+        "playerUid": {
+          "type": "string",
+          "description": "Authenticated UID of the player sending input."
+        },
+        "hostUid": {
+          "type": "string",
+          "description": "Host UID denormalized from parent room."
+        },
+        "seq": {
+          "type": "integer",
+          "description": "Monotonically increasing input sequence number."
+        },
+        "moveX": {
+          "type": "number",
+          "description": "Movement X axis [-1, 1]."
+        },
+        "moveY": {
+          "type": "number",
+          "description": "Movement Y axis [-1, 1]."
+        },
+        "aimX": {
+          "type": "number",
+          "description": "Aim X axis [-1, 1]."
+        },
+        "aimY": {
+          "type": "number",
+          "description": "Aim Y axis [-1, 1]."
+        },
+        "firing": {
+          "type": "boolean",
+          "description": "Whether weapon trigger is held."
+        },
+        "boostPressed": {
+          "type": "boolean",
+          "description": "Whether boost is pressed."
+        },
+        "abilityPressed": {
+          "type": "boolean",
+          "description": "Whether ability trigger was pressed."
+        },
+        "autoAim": {
+          "type": "boolean",
+          "description": "Whether auto-aim is enabled."
+        },
+        "clientTimeMs": {
+          "type": "integer",
+          "description": "Client timestamp in ms."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "playerUid",
+        "hostUid",
+        "seq",
+        "moveX",
+        "moveY",
+        "aimX",
+        "aimY",
+        "firing",
+        "boostPressed",
+        "abilityPressed",
+        "autoAim",
+        "clientTimeMs",
+        "updatedAt"
+      ]
+    },
+    "OnlineRoomState": {
+      "title": "OnlineRoomState",
+      "description": "Authoritative lobby slots or live binary world snapshot written by room host.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["LOBBY", "WORLD"],
+          "description": "State document kind (LOBBY for state/lobby, WORLD for state/world)."
+        },
+        "hostUid": {
+          "type": "string",
+          "description": "Host UID of the room."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Current room member UIDs denormalized for local read auth."
+        },
+        "tick": {
+          "type": "integer",
+          "description": "Simulation tick number (WORLD state) or lobby revision (LOBBY state)."
+        },
+        "payloadB64": {
+          "type": "string",
+          "description": "Base64-encoded compact binary payload (LobbyStatePayload or WorldSnapshot via LanProtocol)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "kind",
+        "hostUid",
+        "memberUids",
+        "tick",
+        "payloadB64",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user pilot profile and online match stats."
+    },
+    "/online_rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/OnlineRoom" },
+      "description": "Online multiplayer room configurations, phase, and membership."
+    },
+    "/online_rooms/{roomId}/players/{playerUid}": {
+      "schema": { "$ref": "#/entities/OnlinePlayerSlot" },
+      "description": "Human player slot metadata in an online room."
+    },
+    "/online_rooms/{roomId}/inputs/{playerUid}": {
+      "schema": { "$ref": "#/entities/OnlinePlayerInput" },
+      "description": "Real-time player control inputs streamed to the host."
+    },
+    "/online_rooms/{roomId}/state/{stateId}": {
+      "schema": { "$ref": "#/entities/OnlineRoomState" },
+      "description": "Authoritative host state documents ('lobby' and 'world') broadcast to room members."
+    }
+  }
+}

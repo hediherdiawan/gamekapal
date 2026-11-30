@@ -1,0 +1,304 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 16 &&
+             data.selectedAircraftId is int && data.selectedAircraftId >= 0 && data.selectedAircraftId <= 4 &&
+             data.matchesPlayed is int && data.matchesPlayed >= 0 &&
+             data.totalEliminations is int && data.totalEliminations >= 0 &&
+             data.wins is int && data.wins >= 0;
+    }
+
+    function isValidOnlineRoom(data) {
+      return data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 8 &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 20 &&
+             data.publicRoom is bool &&
+             data.phase in ['LOBBY', 'WARMUP', 'ARENA', 'SUMMARY', 'CLOSED'] &&
+             data.arenaId is int && data.arenaId >= 0 && data.arenaId <= 9 &&
+             data.gameModeId is int && data.gameModeId >= 0 && data.gameModeId <= 2 &&
+             data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 3600 &&
+             data.scoreLimit is int && data.scoreLimit >= 0 && data.scoreLimit <= 100 &&
+             data.botCount is int && data.botCount >= 0 && data.botCount <= 20 &&
+             data.botDifficultyId is int && data.botDifficultyId >= 0 && data.botDifficultyId <= 2 &&
+             data.tickRate is int && data.tickRate >= 15 && data.tickRate <= 60 &&
+             data.snapshotRate is int && data.snapshotRate >= 5 && data.snapshotRate <= 30 &&
+             data.maxHumans is int && data.maxHumans >= 2 && data.maxHumans <= 8 &&
+             data.humanCount is int && data.humanCount >= 1 && data.humanCount <= data.maxHumans &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 8 &&
+             data.hostUid in data.memberUids &&
+             (!('summaryB64' in data) || (data.summaryB64 is string && data.summaryB64.size() <= 90000));
+    }
+
+    function isValidOnlinePlayer(data) {
+      return data.playerUid is string && data.playerUid.size() >= 1 && data.playerUid.size() <= 128 &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 18 &&
+             data.aircraftId is int && data.aircraftId >= 0 && data.aircraftId <= 4 &&
+             data.team is int && data.team >= 0 && data.team <= 1 &&
+             data.ready is bool &&
+             data.assignedPlayerId is int && data.assignedPlayerId >= 0 && data.assignedPlayerId <= 8;
+    }
+
+    function isValidOnlineInput(data) {
+      return data.playerUid is string && data.playerUid.size() >= 1 && data.playerUid.size() <= 128 &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.seq is int && data.seq >= 0 &&
+             data.moveX is number && data.moveX >= -1.0 && data.moveX <= 1.0 &&
+             data.moveY is number && data.moveY >= -1.0 && data.moveY <= 1.0 &&
+             data.aimX is number && data.aimX >= -1.0 && data.aimX <= 1.0 &&
+             data.aimY is number && data.aimY >= -1.0 && data.aimY <= 1.0 &&
+             data.firing is bool &&
+             data.boostPressed is bool &&
+             data.abilityPressed is bool &&
+             data.autoAim is bool &&
+             data.clientTimeMs is int && data.clientTimeMs >= 0;
+    }
+
+    function isValidOnlineRoomState(stateId, data) {
+      return stateId in ['lobby', 'world'] &&
+             ((stateId == 'lobby' && data.kind == 'LOBBY') || (stateId == 'world' && data.kind == 'WORLD')) &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 8 &&
+             data.hostUid in data.memberUids &&
+             data.tick is int && data.tick >= 0 &&
+             data.payloadB64 is string && data.payloadB64.size() <= 90000;
+    }
+
+    // 1. Per-User Pilot Profile
+    match /users/{userId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'nickname', 'selectedAircraftId', 'matchesPlayed', 'totalEliminations', 'wins', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'nickname', 'selectedAircraftId', 'matchesPlayed', 'totalEliminations', 'wins', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'selectedAircraftId', 'matchesPlayed', 'totalEliminations', 'wins', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // 2. Online Multiplayer Rooms
+    match /online_rooms/{roomId} {
+      allow get: if isSignedIn() &&
+                    isValidId(roomId) &&
+                    (resource.data.publicRoom == true ||
+                     request.auth.uid in resource.data.memberUids ||
+                     resource.data.phase in ['LOBBY', 'WARMUP']);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.publicRoom == true ||
+                      request.auth.uid in resource.data.memberUids);
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().roomCode == roomId &&
+                       incoming().phase == 'LOBBY' &&
+                       incoming().humanCount == 1 &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().memberUids[0] == request.auth.uid &&
+                       incoming().keys().hasAll(['roomCode', 'hostUid', 'hostName', 'publicRoom', 'phase', 'arenaId', 'gameModeId', 'durationSec', 'scoreLimit', 'botCount', 'botDifficultyId', 'tickRate', 'snapshotRate', 'maxHumans', 'humanCount', 'memberUids', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['roomCode', 'hostUid', 'hostName', 'publicRoom', 'phase', 'arenaId', 'gameModeId', 'durationSec', 'scoreLimit', 'botCount', 'botDifficultyId', 'tickRate', 'snapshotRate', 'maxHumans', 'humanCount', 'memberUids', 'summaryB64', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidOnlineRoom(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       isValidOnlineRoom(incoming()) &&
+                       existing().phase != 'CLOSED' &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().roomCode == existing().roomCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         // Action 1: Host updates room config, phase, slots/membership, or summary
+                         (existing().hostUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['hostName', 'publicRoom', 'phase', 'arenaId', 'gameModeId', 'durationSec', 'scoreLimit', 'botCount', 'botDifficultyId', 'tickRate', 'snapshotRate', 'maxHumans', 'humanCount', 'memberUids', 'summaryB64', 'updatedAt'])) ||
+                         // Action 2: Authenticated player joins open room
+                         (existing().phase in ['LOBBY', 'WARMUP', 'ARENA'] &&
+                          !(request.auth.uid in existing().memberUids) &&
+                          existing().memberUids.size() < existing().maxHumans &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          request.auth.uid in incoming().memberUids &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          incoming().humanCount == existing().humanCount + 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'humanCount', 'updatedAt'])) ||
+                         // Action 3: Member leaves room
+                         (request.auth.uid in existing().memberUids &&
+                          request.auth.uid != existing().hostUid &&
+                          !(request.auth.uid in incoming().memberUids) &&
+                          existing().memberUids.hasAll(incoming().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                          incoming().humanCount == existing().humanCount - 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'humanCount', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(roomId) && existing().hostUid == request.auth.uid;
+
+      // 2a. Player Lobby Slots
+      match /players/{playerUid} {
+        allow get: if isSignedIn() &&
+                      isValidId(roomId) &&
+                      isValidId(playerUid) &&
+                      (request.auth.uid == playerUid ||
+                       resource.data.hostUid == request.auth.uid ||
+                       request.auth.uid in get(/databases/$(database)/documents/online_rooms/$(roomId)).data.memberUids);
+
+        allow list: if isSignedIn() &&
+                       (resource.data.hostUid == request.auth.uid ||
+                        resource.data.playerUid == request.auth.uid);
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(playerUid) &&
+                         request.auth.uid == playerUid &&
+                         incoming().playerUid == request.auth.uid &&
+                         incoming().keys().hasAll(['playerUid', 'hostUid', 'name', 'aircraftId', 'team', 'ready', 'assignedPlayerId', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['playerUid', 'hostUid', 'name', 'aircraftId', 'team', 'ready', 'assignedPlayerId', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidOnlinePlayer(incoming()) &&
+                         exists(/databases/$(database)/documents/online_rooms/$(roomId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/online_rooms/$(roomId)).data.memberUids &&
+                         incoming().hostUid == get(/databases/$(database)/documents/online_rooms/$(roomId)).data.hostUid;
+
+        allow update: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(playerUid) &&
+                         isValidOnlinePlayer(incoming()) &&
+                         incoming().playerUid == existing().playerUid &&
+                         incoming().hostUid == existing().hostUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         (
+                           (request.auth.uid == playerUid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'aircraftId', 'team', 'ready', 'updatedAt'])) ||
+                           (request.auth.uid == existing().hostUid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['team', 'assignedPlayerId', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(playerUid) &&
+                         (request.auth.uid == playerUid || request.auth.uid == resource.data.hostUid);
+      }
+
+      // 2b. Real-Time Player Inputs
+      match /inputs/{playerUid} {
+        allow get: if isSignedIn() &&
+                      isValidId(roomId) &&
+                      isValidId(playerUid) &&
+                      (request.auth.uid == playerUid || resource.data.hostUid == request.auth.uid);
+
+        allow list: if isSignedIn() &&
+                       (resource.data.hostUid == request.auth.uid ||
+                        resource.data.playerUid == request.auth.uid);
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(playerUid) &&
+                         request.auth.uid == playerUid &&
+                         incoming().playerUid == request.auth.uid &&
+                         incoming().keys().hasAll(['playerUid', 'hostUid', 'seq', 'moveX', 'moveY', 'aimX', 'aimY', 'firing', 'boostPressed', 'abilityPressed', 'autoAim', 'clientTimeMs', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['playerUid', 'hostUid', 'seq', 'moveX', 'moveY', 'aimX', 'aimY', 'firing', 'boostPressed', 'abilityPressed', 'autoAim', 'clientTimeMs', 'updatedAt']) &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidOnlineInput(incoming()) &&
+                         exists(/databases/$(database)/documents/online_rooms/$(roomId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/online_rooms/$(roomId)).data.memberUids &&
+                         incoming().hostUid == get(/databases/$(database)/documents/online_rooms/$(roomId)).data.hostUid;
+
+        allow update: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(playerUid) &&
+                         isValidOnlineInput(incoming()) &&
+                         request.auth.uid == playerUid &&
+                         incoming().playerUid == existing().playerUid &&
+                         incoming().hostUid == existing().hostUid &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['seq', 'moveX', 'moveY', 'aimX', 'aimY', 'firing', 'boostPressed', 'abilityPressed', 'autoAim', 'clientTimeMs', 'updatedAt']);
+
+        allow delete: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(playerUid) &&
+                         (request.auth.uid == playerUid || request.auth.uid == resource.data.hostUid);
+      }
+
+      // 2c. Authoritative Host State ('lobby' and 'world')
+      match /state/{stateId} {
+        allow get: if isSignedIn() &&
+                      isValidId(roomId) &&
+                      isValidId(stateId) &&
+                      (request.auth.uid == resource.data.hostUid ||
+                       request.auth.uid in resource.data.memberUids ||
+                       request.auth.uid in get(/databases/$(database)/documents/online_rooms/$(roomId)).data.memberUids);
+
+        allow list: if isSignedIn() &&
+                       (resource.data.hostUid == request.auth.uid ||
+                        request.auth.uid in resource.data.memberUids);
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(stateId) &&
+                         incoming().hostUid == request.auth.uid &&
+                         incoming().keys().hasAll(['kind', 'hostUid', 'memberUids', 'tick', 'payloadB64', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['kind', 'hostUid', 'memberUids', 'tick', 'payloadB64', 'updatedAt']) &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidOnlineRoomState(stateId, incoming()) &&
+                         exists(/databases/$(database)/documents/online_rooms/$(roomId)) &&
+                         get(/databases/$(database)/documents/online_rooms/$(roomId)).data.hostUid == request.auth.uid;
+
+        allow update: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(stateId) &&
+                         isValidOnlineRoomState(stateId, incoming()) &&
+                         request.auth.uid == existing().hostUid &&
+                         incoming().hostUid == existing().hostUid &&
+                         incoming().kind == existing().kind &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'tick', 'payloadB64', 'updatedAt']);
+
+        allow delete: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(stateId) &&
+                         request.auth.uid == resource.data.hostUid;
+      }
+    }
+  }
+}

@@ -45,6 +45,7 @@ enum class AppScreen {
     MENU,
     HANGAR,
     SETTINGS,
+    ONLINE,
     JOIN,
     LOBBY,
     ARENA,
@@ -55,7 +56,9 @@ enum class SessionRole {
     NONE,
     PRACTICE,
     LAN_HOST,
-    LAN_CLIENT
+    LAN_CLIENT,
+    ONLINE_HOST,
+    ONLINE_CLIENT
 }
 
 data class ArenaUiState(
@@ -73,7 +76,9 @@ data class ArenaUiState(
     val matchSummary: MatchSummary? = null,
     val statusBanner: String? = null,
     val peerVersionNotice: PeerVersionNotice? = null,
-    val lanUpdateUrl: String = ""
+    val lanUpdateUrl: String = "",
+    val onlinePublicRoom: Boolean = true,
+    val onlineHostUid: String = ""
 )
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
@@ -291,7 +296,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun navigateBack(): Boolean {
         return when (_uiState.value.screen) {
             AppScreen.MENU -> false
-            AppScreen.HANGAR, AppScreen.SETTINGS -> {
+            AppScreen.HANGAR, AppScreen.SETTINGS, AppScreen.ONLINE -> {
                 openScreen(AppScreen.MENU)
                 true
             }
@@ -671,7 +676,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 stopSimulation()
                 _uiState.value = _uiState.value.copy(screen = AppScreen.MENU, role = SessionRole.NONE)
             }
-            SessionRole.NONE -> {
+            SessionRole.NONE,
+            SessionRole.ONLINE_HOST,
+            SessionRole.ONLINE_CLIENT -> {
                 _uiState.value = _uiState.value.copy(screen = AppScreen.MENU)
             }
         }

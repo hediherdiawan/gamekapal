@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FlightTakeoff
 import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -104,6 +105,7 @@ fun MainMenuScreen(
     practiceDialogVisible: Boolean,
     onNicknameChange: (String) -> Unit,
     onToggleAutoAim: (Boolean) -> Unit,
+    onOpenOnline: () -> Unit,
     onCreateRoom: () -> Unit,
     onJoinRoom: () -> Unit,
     onOpenPractice: () -> Unit,
@@ -325,7 +327,7 @@ fun MainMenuScreen(
                 }
             }
 
-            // Right Action Deck (5 Required Actions)
+            // Right Action Deck (Online + LAN + Practice + Hangar/Settings)
             Column(
                 modifier = Modifier
                     .weight(0.95f)
@@ -334,23 +336,36 @@ fun MainMenuScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
             ) {
                 MenuActionCard(
-                    title = stringResource(R.string.menu_create_room),
-                    subtitle = "Jadi host server LAN & ikut bermain",
-                    icon = Icons.Default.AddCircle,
+                    title = stringResource(R.string.menu_online_play),
+                    subtitle = "Multiplayer internet real-time via Firebase",
+                    icon = Icons.Default.Public,
                     accent = CyanElectric,
                     isPrimary = true,
-                    testTag = "btn_create_room",
-                    onClick = onCreateRoom
+                    testTag = "btn_online_play",
+                    onClick = onOpenOnline
                 )
-                MenuActionCard(
-                    title = stringResource(R.string.menu_join_room),
-                    subtitle = "NSD Wi-Fi, pindai QR, atau IP manual",
-                    icon = Icons.Default.QrCodeScanner,
-                    accent = GoldSolar,
-                    isPrimary = false,
-                    testTag = "btn_join_room",
-                    onClick = onJoinRoom
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    MenuActionCard(
+                        title = stringResource(R.string.menu_create_room),
+                        subtitle = "Host LAN Wi-Fi",
+                        icon = Icons.Default.AddCircle,
+                        accent = GoldSolar,
+                        isPrimary = false,
+                        testTag = "btn_create_room",
+                        modifier = Modifier.weight(1f),
+                        onClick = onCreateRoom
+                    )
+                    MenuActionCard(
+                        title = stringResource(R.string.menu_join_room),
+                        subtitle = "Gabung LAN / QR",
+                        icon = Icons.Default.QrCodeScanner,
+                        accent = GoldSolar,
+                        isPrimary = false,
+                        testTag = "btn_join_room",
+                        modifier = Modifier.weight(1f),
+                        onClick = onJoinRoom
+                    )
+                }
                 MenuActionCard(
                     title = stringResource(R.string.menu_practice),
                     subtitle = "Latihan offline hingga 20 bot & tim custom",
