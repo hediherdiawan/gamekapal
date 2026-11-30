@@ -1,0 +1,6 @@
+{
+  "name": "Skyshift Arena",
+  "description": "Game arcade pesawat 2D top-down 360 derajat dengan multiplayer LAN Wi-Fi/hotspot, drop senjata, dan transformasi anomali.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Skyshift Arena</string>
+    <string name="tagline_menu">ARKADE UDARA 360° • MULTIPLAYER LAN</string>
+    <string name="menu_create_room">Buat Room</string>
+    <string name="menu_join_room">Gabung Room</string>
+    <string name="menu_practice">Latihan</string>
+    <string name="menu_hangar">Hanggar</string>
+    <string name="menu_settings">Pengaturan</string>
+    <string name="label_back">Kembali</string>
+    <string name="label_critical">KRITIS</string>
+</resources>
