@@ -76,18 +76,12 @@ fun DrawScope.drawBattlefieldSurfaceProps(
 
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(Color(0x6606080C), Color(0x38151210), Color.Transparent),
+                listOf(Color(0x8806080C), Color(0x441B1512), Color.Transparent),
                 center = Offset(wx, wy),
                 radius = radius * 1.25f
             ),
             radius = radius * 1.25f,
             center = Offset(wx, wy)
-        )
-        drawCircle(
-            color = Color(0x44FFFFFF),
-            radius = radius * 0.86f,
-            center = Offset(wx - 2f, wy - 2f),
-            style = Stroke(width = 1.8f)
         )
         if (allowEmbers) {
             val pulse = 0.55f + 0.45f * sin(timeSec * 3.8f + i * 1.7f)
@@ -111,10 +105,10 @@ fun DrawScope.drawBattlefieldSurfaceProps(
         else -> 0
     }
     val ruinColor = when (arena.id) {
-        ArenaId.FLOODED_CITY -> Color(0x88364156)
-        ArenaId.SCORCHED_DESERT -> Color(0x88A36A43)
-        ArenaId.VOLCANO_CALDERA -> Color(0x883D2B2A)
-        else -> Color(0x8864748B)
+        ArenaId.FLOODED_CITY -> Color(0xAA475569)
+        ArenaId.SCORCHED_DESERT -> Color(0xAAA36A43)
+        ArenaId.VOLCANO_CALDERA -> Color(0xAA3D2B2A)
+        else -> Color(0xAA64748B)
     }
     for (i in 0 until ruinCount) {
         val rx = (0.12f + detHash(i * 29, 5, seed + 301) * 0.76f) * arena.width
@@ -123,10 +117,9 @@ fun DrawScope.drawBattlefieldSurfaceProps(
         if (!isWorldVisible(rx, ry, 80f, camLeft, camTop, viewW, viewH)) continue
         val rotDeg = detHash(i, 41, seed) * 180f
         rotate(degrees = rotDeg, pivot = Offset(rx, ry)) {
-            drawRect(Color(0x40000000), Offset(rx - 22f + 6f, ry - 12f + 6f), Size(44f, 9f))
-            drawRect(ruinColor, Offset(rx - 22f, ry - 12f), Size(44f, 9f))
-            drawRect(ruinColor, Offset(rx - 22f, ry - 12f), Size(10f, 28f))
-            drawRect(Color(0x55CBD5E1), Offset(rx - 22f, ry - 12f), Size(44f, 9f), style = Stroke(1.2f))
+            drawRect(Color(0x55000000), Offset(rx - 22f + 7f, ry - 12f + 7f), Size(44f, 10f))
+            drawRect(ruinColor, Offset(rx - 22f, ry - 12f), Size(44f, 10f))
+            drawRect(ruinColor, Offset(rx - 22f, ry - 12f), Size(10f, 30f))
         }
     }
 
@@ -144,92 +137,103 @@ fun DrawScope.drawBattlefieldSurfaceProps(
             val w = if (horizontal) 340f else 66f
             val h = if (horizontal) 66f else 340f
             drawRoundRect(
-                color = Color(0x55000000),
-                topLeft = Offset(bx - w * 0.5f + 12f, by - h * 0.5f + 14f),
+                color = Color(0x66000000),
+                topLeft = Offset(bx - w * 0.5f + 14f, by - h * 0.5f + 16f),
                 size = Size(w, h),
-                cornerRadius = CornerRadius(10f, 10f)
+                cornerRadius = CornerRadius(8f, 8f)
             )
             drawRoundRect(
-                color = Color(0xAA25324D),
+                color = Color(0xDD334155),
                 topLeft = Offset(bx - w * 0.5f, by - h * 0.5f),
                 size = Size(w, h),
-                cornerRadius = CornerRadius(10f, 10f)
+                cornerRadius = CornerRadius(8f, 8f)
             )
             drawRoundRect(
-                color = Color(0xAA38BDF8),
+                color = Color(0xCC38BDF8),
                 topLeft = Offset(bx - w * 0.5f, by - h * 0.5f),
                 size = Size(w, h),
-                cornerRadius = CornerRadius(10f, 10f),
+                cornerRadius = CornerRadius(8f, 8f),
                 style = Stroke(2.2f)
             )
-            // Dashed center road stripes
             if (horizontal) {
                 var sx = bx - w * 0.42f
                 while (sx < bx + w * 0.38f) {
-                    drawLine(Color(0x99FDE68A), Offset(sx, by), Offset(sx + 22f, by), strokeWidth = 2.5f)
+                    drawLine(Color(0xCCFDE047), Offset(sx, by), Offset(sx + 22f, by), strokeWidth = 2.5f)
                     sx += 44f
                 }
             } else {
                 var sy = by - h * 0.42f
                 while (sy < by + h * 0.38f) {
-                    drawLine(Color(0x99FDE68A), Offset(bx, sy), Offset(bx, sy + 22f), strokeWidth = 2.5f)
+                    drawLine(Color(0xCCFDE047), Offset(bx, sy), Offset(bx, sy + 22f), strokeWidth = 2.5f)
                     sy += 44f
                 }
             }
         }
     }
 
-    // 4. Layered realistic forest tree clusters
+    // 4. Soft feathered forest tree canopies with animated wind sway (multi-lobe, never flat vector dots)
     val treeCount = when (arena.id) {
-        ArenaId.EMERALD_MEADOW -> if (tier >= 3) 44 else if (tier == 2) 30 else 16
-        ArenaId.PRISMA_ARCHIPELAGO -> if (tier >= 3) 28 else if (tier == 2) 20 else 10
-        ArenaId.HIGH_MOUNTAIN -> if (tier >= 3) 34 else if (tier == 2) 22 else 12
-        ArenaId.FROZEN_TUNDRA -> if (tier >= 3) 24 else if (tier == 2) 16 else 8
+        ArenaId.EMERALD_MEADOW -> if (tier >= 3) 42 else if (tier == 2) 28 else 14
+        ArenaId.PRISMA_ARCHIPELAGO -> if (tier >= 3) 24 else if (tier == 2) 16 else 8
+        ArenaId.HIGH_MOUNTAIN -> if (tier >= 3) 26 else if (tier == 2) 18 else 10
+        ArenaId.FROZEN_TUNDRA -> if (tier >= 3) 20 else if (tier == 2) 14 else 6
         else -> 0
     }
-    val baseTreeColor = when (arena.id) {
-        ArenaId.FROZEN_TUNDRA -> Color(0xFF1F4D47)
-        ArenaId.HIGH_MOUNTAIN -> Color(0xFF1A4731)
-        ArenaId.PRISMA_ARCHIPELAGO -> Color(0xFF19633B)
-        else -> Color(0xFF165B33)
+    val shadowLeaf = Color(0x660A240E)
+    val darkLeaf = when (arena.id) {
+        ArenaId.FROZEN_TUNDRA -> Color(0xAA1D4A42)
+        ArenaId.HIGH_MOUNTAIN -> Color(0xAA1B4D18)
+        else -> Color(0xAA1F5C16)
     }
-    val crownTreeColor = when (arena.id) {
-        ArenaId.FROZEN_TUNDRA -> Color(0xFF7DD3FC)
-        ArenaId.HIGH_MOUNTAIN -> Color(0xFF2D7A4D)
-        ArenaId.PRISMA_ARCHIPELAGO -> Color(0xFF2FA35A)
-        else -> Color(0xFF34A853)
+    val litLeaf = when (arena.id) {
+        ArenaId.FROZEN_TUNDRA -> Color(0xAA93C5FD)
+        ArenaId.HIGH_MOUNTAIN -> Color(0xBB4C9A2A)
+        else -> Color(0xBB5BB32E)
     }
     for (i in 0 until treeCount) {
         val tx = (0.08f + detHash(i * 17, 23, seed + 511) * 0.84f) * arena.width
         val ty = (0.10f + detHash(i * 23, 37, seed + 613) * 0.80f) * arena.height
-        if (arena.isInWater(tx, ty) || arena.isNearSpawn(tx, ty, 170f) || arena.isInsideObstacle(tx, ty, 34f)) continue
+        if (arena.isInWater(tx, ty) || arena.isNearSpawn(tx, ty, 175f) || arena.isInsideObstacle(tx, ty, 45f)) continue
         if (!isWorldVisible(tx, ty, 45f, camLeft, camTop, viewW, viewH)) continue
 
-        val tr = 12f + detHash(i, 71, seed) * 14f
+        val tr = 14f + detHash(i, 71, seed) * 14f
         val sway = if (tier >= 2) sin(timeSec * 1.4f + i * 0.8f) * 1.6f else 0f
-        // SE ground shadow
-        drawCircle(Color(0x45000000), tr * 1.05f, Offset(tx + tr * 0.42f, ty + tr * 0.46f))
-        // Outer dark canopy
-        drawCircle(baseTreeColor, tr, Offset(tx + sway * 0.4f, ty))
-        // NW sunlit foliage top
-        drawCircle(crownTreeColor.copy(alpha = 0.82f), tr * 0.64f, Offset(tx - tr * 0.22f + sway, ty - tr * 0.22f))
+        drawCircle(
+            brush = Brush.radialGradient(listOf(shadowLeaf, Color.Transparent), Offset(tx + tr * 0.45f, ty + tr * 0.48f), tr * 1.25f),
+            radius = tr * 1.25f,
+            center = Offset(tx + tr * 0.45f, ty + tr * 0.48f)
+        )
+        for (lobe in 0 until 3) {
+            val ang = lobe * 2.1f + detHash(i, lobe + 9, seed) * 1.2f
+            val lx = tx + cos(ang) * tr * 0.34f + sway * 0.6f
+            val ly = ty + sin(ang) * tr * 0.34f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(litLeaf, darkLeaf, Color.Transparent),
+                    center = Offset(lx - tr * 0.18f, ly - tr * 0.18f),
+                    radius = tr * 0.78f
+                ),
+                radius = tr * 0.78f,
+                center = Offset(lx, ly)
+            )
+        }
     }
 
-    // 5. Desert scattered rock outcrops & mesa boulders
+    // 5. Desert & alpine boulder clusters
     if (arena.id == ArenaId.SCORCHED_DESERT || arena.id == ArenaId.HIGH_MOUNTAIN) {
-        val rockCount = if (tier >= 2) 18 else 9
-        val rockDark = if (arena.id == ArenaId.SCORCHED_DESERT) Color(0xFF7C4421) else Color(0xFF475569)
-        val rockLight = if (arena.id == ArenaId.SCORCHED_DESERT) Color(0xFFD4975E) else Color(0xFF94A3B8)
+        val rockCount = if (tier >= 2) 16 else 8
+        val rockDark = if (arena.id == ArenaId.SCORCHED_DESERT) Color(0xAA7C4421) else Color(0xAA3F4856)
+        val rockLight = if (arena.id == ArenaId.SCORCHED_DESERT) Color(0xCCD4975E) else Color(0xCC94A3B8)
         for (i in 0 until rockCount) {
             val rx = (0.10f + detHash(i * 43, 13, seed + 701) * 0.80f) * arena.width
             val ry = (0.10f + detHash(i * 47, 19, seed + 809) * 0.80f) * arena.height
-            if (arena.isInWater(rx, ry) || arena.isNearSpawn(rx, ry, 175f) || arena.isInsideObstacle(rx, ry, 36f)) continue
+            if (arena.isInWater(rx, ry) || arena.isNearSpawn(rx, ry, 175f) || arena.isInsideObstacle(rx, ry, 42f)) continue
             if (!isWorldVisible(rx, ry, 36f, camLeft, camTop, viewW, viewH)) continue
-            val rr = 9f + detHash(i, 89, seed) * 10f
-            drawCircle(Color(0x44000000), rr * 1.08f, Offset(rx + 6f, ry + 7f))
+            val rr = 8f + detHash(i, 89, seed) * 9f
+            drawCircle(Color(0x55000000), rr * 1.05f, Offset(rx + 6f, ry + 7f))
             drawCircle(
                 brush = Brush.radialGradient(
-                    listOf(rockLight, rockDark),
+                    listOf(rockLight, rockDark, Color.Transparent),
                     center = Offset(rx - rr * 0.28f, ry - rr * 0.28f),
                     radius = rr
                 ),

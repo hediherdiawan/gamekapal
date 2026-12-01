@@ -45,24 +45,31 @@ class BattlefieldTerrainGeneratorTest {
             val data2 = BattlefieldTerrainGenerator.generateRawTerrainData(arena, 128)
 
             assertEquals(128 * 128, data1.heights.size)
+            assertEquals(128 * 128, data1.shadows.size)
             assertEquals(128 * 128, data1.pixels.size)
 
             var minH = Float.POSITIVE_INFINITY
             var maxH = Float.NEGATIVE_INFINITY
+            var minShadow = Float.POSITIVE_INFINITY
             val uniqueColors = HashSet<Int>()
             for (i in data1.heights.indices) {
                 val h = data1.heights[i]
+                val sh = data1.shadows[i]
                 assertTrue("Height out of bounds for $arenaId: $h", h in 0f..1f)
+                assertTrue("Shadow out of bounds for $arenaId: $sh", sh in 0f..1f)
                 assertEquals("Non-deterministic height at $i for $arenaId", h, data2.heights[i], 0.0001f)
                 assertEquals("Non-deterministic pixel at $i for $arenaId", data1.pixels[i], data2.pixels[i])
                 assertEquals("Pixel must be opaque for $arenaId", 0xFF, (data1.pixels[i] ushr 24) and 0xFF)
                 if (h < minH) minH = h
                 if (h > maxH) maxH = h
+                if (sh < minShadow) minShadow = sh
                 uniqueColors.add(data1.pixels[i])
             }
 
             assertTrue("Expected terrain relief variation for $arenaId (min=$minH, max=$maxH)", maxH - minH > 0.12f)
+            assertTrue("Expected ray-marched cast shadows for $arenaId (minShadow=$minShadow)", minShadow < 0.85f)
             assertTrue("Expected rich palette shading for $arenaId (${uniqueColors.size} colors)", uniqueColors.size > 40)
+            assertTrue("TERRAIN_VERSION should be upgraded", BattlefieldTerrainGenerator.TERRAIN_VERSION >= 4)
         }
     }
 

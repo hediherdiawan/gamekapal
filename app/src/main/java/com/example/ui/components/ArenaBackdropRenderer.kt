@@ -83,7 +83,7 @@ fun DrawScope.drawArenaEnvironmentRich(
     val isUltraLighting = vfxPreset == VfxPreset.ULTRA_REALISTIK || envQuality == EnvironmentQuality.ULTRA
     val isRichDetail = envQuality.detailTier >= 2 || vfxPreset == VfxPreset.PENUH
 
-    // Layer 1: Normal-mapped procedural heightmap terrain (SKYSHIFT ARENA III architecture)
+    // Layer 1: Normal-mapped & ray-marched procedural heightmap terrain (always active via quick preview or full-res)
     if (terrainBundle != null && terrainBundle.arenaId == arena.id) {
         drawImage(
             image = terrainBundle.imageBitmap,
@@ -99,7 +99,6 @@ fun DrawScope.drawArenaEnvironmentRich(
             topLeft = Offset.Zero,
             size = Size(arena.width, arena.height)
         )
-        drawGridLines(arena, 0.05f)
     }
 
     // Layer 2: Biome atmospheric glows & animated surface details
@@ -193,31 +192,24 @@ fun DrawScope.drawArenaEnvironmentRich(
         }
     }
 
-    // Layer 9: Obstacles with SKYSHIFT ARENA III NW-to-SE cast shadows, radial shading & topographic rims
-    val shadowShiftX = if (isUltraLighting) 22f else 14f
-    val shadowShiftY = if (isUltraLighting) 24f else 16f
+    // Layer 9: Obstacles integrated with sculpted heightmap relief + subtle collision indicator
     for (obs in arena.obstacles) {
         if (!isWorldVisible(obs.x, obs.y, obs.radius + 90f, camLeft, camTop, viewW, viewH)) continue
-        drawCircle(
-            color = Color(0x55000000),
-            radius = obs.radius * 1.12f,
-            center = Offset(obs.x + shadowShiftX, obs.y + shadowShiftY)
-        )
         drawStyledObstacle(obs.x, obs.y, obs.radius, obs.style, isUltraLighting, timeSec)
     }
 
     // Layer 10: Clear arena tactical boundary border
     drawRect(
-        color = Color(0xFF00E5FF).copy(alpha = 0.32f),
+        color = Color(0xFF00E5FF).copy(alpha = 0.28f),
         topLeft = Offset(6f, 6f),
         size = Size(arena.width - 12f, arena.height - 12f),
-        style = Stroke(width = 11f)
+        style = Stroke(width = 10f)
     )
     drawRect(
-        color = Color(0xFFFF4D6D).copy(alpha = 0.85f),
+        color = Color(0xFFFF4D6D).copy(alpha = 0.78f),
         topLeft = Offset(14f, 14f),
         size = Size(arena.width - 28f, arena.height - 28f),
-        style = Stroke(width = 5.5f)
+        style = Stroke(width = 5f)
     )
 }
 
@@ -227,58 +219,22 @@ private fun DrawScope.drawDynamicWaterOrMagmaZones(
     envQuality: EnvironmentQuality,
     timeSec: Float
 ) {
+    if (envQuality == EnvironmentQuality.LOW || vfxPreset == VfxPreset.MINIM_KILATAN) return
     val isVolcano = arena.id == ArenaId.VOLCANO_CALDERA
     val isUltra = (vfxPreset == VfxPreset.ULTRA_REALISTIK || envQuality == EnvironmentQuality.ULTRA)
-    val animateWaves = envQuality != EnvironmentQuality.LOW &&
-        (vfxPreset == VfxPreset.PENUH || vfxPreset == VfxPreset.ULTRA_REALISTIK || envQuality.detailTier >= 1)
-
-    // Semi-transparent tint so the underlying heightmap seabed/riverbed & reef contours shine through
-    val fill = when (arena.id) {
-        ArenaId.VOLCANO_CALDERA -> Color(0x58D93814)
-        ArenaId.SCORCHED_DESERT -> Color(0x4C16A3B8)
-        ArenaId.FROZEN_TUNDRA -> Color(0x427DD3FC)
-        ArenaId.EMERALD_MEADOW -> Color(0x461D9BF0)
-        ArenaId.MOVING_OCEAN -> Color(0x3A0284C7)
-        ArenaId.DEEP_SPACE -> Color(0x344C1D95)
-        else -> Color(0x3E1282A2)
-    }
-    val stroke = when {
-        isVolcano -> Color(0xAAFF8A00)
-        arena.id == ArenaId.DEEP_SPACE -> Color(0x77A855F7)
-        else -> Color(0x6638BDF8)
-    }
-
-    for (wz in arena.waterZones) {
-        drawRoundRect(fill, Offset(wz.left, wz.top), Size(wz.width, wz.height), CornerRadius(28f, 28f))
-        if (animateWaves) {
-            val waveCount = when (envQuality) {
-                EnvironmentQuality.ULTRA -> 10
-                EnvironmentQuality.HIGH -> 7
-                EnvironmentQuality.MEDIUM -> 4
-                EnvironmentQuality.LOW -> 0
-            }
-            val stepY = wz.height / (waveCount + 1)
-            for (i in 1..waveCount) {
-                val wy = wz.top + i * stepY
-                val waveShift = sin(timeSec * 1.8f + i * 0.9f) * 26f
-                val waveColor = if (isVolcano) {
-                    Color(0x66FFD166)
-                } else {
-                    Color.White.copy(alpha = if (isUltra) 0.22f else 0.13f)
-                }
-                var wx = wz.left + 36f + (timeSec * 42f + i * 55f) % 130f
-                while (wx < wz.right - 60f) {
-                    drawLine(
-                        color = waveColor,
-                        start = Offset(wx, wy + waveShift * 0.12f),
-                        end = Offset(wx + 48f, wy - waveShift * 0.12f),
-                        strokeWidth = if (isUltra) 3.0f else 2.0f
-                    )
-                    wx += 130f
-                }
-            }
-        }
-        drawRoundRect(stroke, Offset(wz.left, wz.top), Size(wz.width, wz.height), CornerRadius(28f, 28f), style = Stroke(2.2f))
+    // Gentle organic water shimmer spots without artificial dashed lines or flat rectangles
+    val shimmerCount = if (isUltra) 10 else 6
+    for (i in 0 until shimmerCount) {
+        val sx = ((0.14f + 0.72f * abs(sin(i * 1.93f))) * arena.width + sin(timeSec * 0.45f + i) * 32f)
+        val sy = ((0.22f + 0.56f * abs(cos(i * 2.41f))) * arena.height + cos(timeSec * 0.35f + i) * 20f)
+        if (!arena.isInWater(sx, sy) || arena.isInsideObstacle(sx, sy, 25f)) continue
+        val pulse = 0.45f + 0.55f * abs(sin(timeSec * 1.6f + i * 1.1f))
+        val col = if (isVolcano) Color(0x44FFAB00).copy(alpha = 0.22f * pulse) else Color.White.copy(alpha = 0.08f * pulse)
+        drawCircle(
+            brush = Brush.radialGradient(listOf(col, Color.Transparent), center = Offset(sx, sy), radius = 64f),
+            radius = 64f,
+            center = Offset(sx, sy)
+        )
     }
 }
 
@@ -309,44 +265,39 @@ private fun DrawScope.drawVolcanoSurfaceDetails(arena: ArenaDefinition, isUltra:
 }
 
 private fun DrawScope.drawDesertDunesDetails(arena: ArenaDefinition, isUltra: Boolean, timeSec: Float) {
-    val duneColor = Color(0x33FDE68A)
-    var y = 220f
-    while (y < arena.height - 140f) {
-        val path = Path().apply {
-            moveTo(90f, y)
-            var x = 90f
-            while (x < arena.width - 90f) {
-                val crest = sin(x * 0.004f + y * 0.01f + timeSec * 0.2f) * 26f
-                lineTo(x, y + crest)
-                x += 140f
-            }
-        }
-        drawPath(path, color = duneColor, style = Stroke(if (isUltra) 4.5f else 2.8f))
-        y += 280f
-    }
+    // Wind-rippled dunes are already sculpted in terrain heightmap; keep only faint sunlit sand drift haze
+    val drift = sin(timeSec * 0.6f) * 18f
+    drawCircle(
+        brush = Brush.radialGradient(
+            listOf(Color(0x16FDE68A), Color.Transparent),
+            center = Offset(arena.width * 0.5f + drift, arena.height * 0.5f),
+            radius = 620f
+        ),
+        radius = 620f,
+        center = Offset(arena.width * 0.5f + drift, arena.height * 0.5f)
+    )
 }
 
 private fun DrawScope.drawSnowGlacierDetails(arena: ArenaDefinition, isUltra: Boolean, timeSec: Float) {
-    var x = 220f
-    while (x < arena.width - 220f) {
-        val shimmer = 0.16f + 0.10f * sin(timeSec * 2.2f + x * 0.01f)
-        drawLine(
-            color = Color.White.copy(alpha = if (isUltra) shimmer else shimmer * 0.65f),
-            start = Offset(x, 120f),
-            end = Offset(x + 90f, arena.height - 120f),
-            strokeWidth = 2.2f
-        )
-        x += 340f
-    }
+    val shimmer = 0.10f + 0.06f * sin(timeSec * 1.8f)
+    drawCircle(
+        brush = Brush.radialGradient(
+            listOf(Color.White.copy(alpha = if (isUltra) shimmer else shimmer * 0.6f), Color.Transparent),
+            center = Offset(arena.width * 0.5f, arena.height * 0.5f),
+            radius = 650f
+        ),
+        radius = 650f,
+        center = Offset(arena.width * 0.5f, arena.height * 0.5f)
+    )
 }
 
 private fun DrawScope.drawCoastalTidalRings(arena: ArenaDefinition, timeSec: Float) {
     val r = 740f + sin(timeSec * 1.35f) * 26f
     drawCircle(
-        color = Color(0x28FFFFFF),
+        color = Color(0x1AFFFFFF),
         radius = r,
         center = Offset(arena.width * 0.5f, arena.height * 0.5f),
-        style = Stroke(width = 4.5f)
+        style = Stroke(width = 3.5f)
     )
 }
 
@@ -393,21 +344,6 @@ private fun DrawScope.drawSpaceNebulaScreenLayer(vfxPreset: VfxPreset, envQualit
     }
 }
 
-private fun DrawScope.drawGridLines(arena: ArenaDefinition, alpha: Float) {
-    val gridStep = 140f
-    val gridColor = Color.White.copy(alpha = alpha)
-    var gx = 0f
-    while (gx <= arena.width) {
-        drawLine(gridColor, Offset(gx, 0f), Offset(gx, arena.height), strokeWidth = 1.2f)
-        gx += gridStep
-    }
-    var gy = 0f
-    while (gy <= arena.height) {
-        drawLine(gridColor, Offset(0f, gy), Offset(arena.width, gy), strokeWidth = 1.2f)
-        gy += gridStep
-    }
-}
-
 private fun DrawScope.drawStyledObstacle(
     x: Float,
     y: Float,
@@ -420,20 +356,11 @@ private fun DrawScope.drawStyledObstacle(
     val litCenter = Offset(x - radius * 0.25f, y - radius * 0.25f)
     when (style) {
         ObstacleStyle.VOLCANO_CRATER -> {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color(0xFF4B2E2B), Color(0xFF281715), Color(0xFF0E0808)),
-                    center = litCenter,
-                    radius = radius * 1.2f
-                ),
-                radius = radius,
-                center = center
-            )
             val magmaPulse = 0.78f + 0.22f * sin(timeSec * 4.5f + x)
-            val glowR = radius * (if (isUltra) 1.38f else 1.12f)
+            val glowR = radius * (if (isUltra) 0.95f else 0.78f)
             drawCircle(
                 brush = Brush.radialGradient(
-                    listOf(Color(0xFFFFEA00).copy(alpha = 0.80f * magmaPulse), Color(0xFFFF5722).copy(alpha = 0.52f), Color.Transparent),
+                    listOf(Color(0xFFFFEA00).copy(alpha = 0.78f * magmaPulse), Color(0xFFFF5722).copy(alpha = 0.44f), Color.Transparent),
                     center = center,
                     radius = glowR
                 ),
@@ -441,140 +368,43 @@ private fun DrawScope.drawStyledObstacle(
                 center = center,
                 blendMode = if (isUltra) BlendMode.Plus else BlendMode.SrcOver
             )
-            drawCircle(Color(0xAAFF7A00), radius * 0.72f, center, style = Stroke(2.4f))
-            drawCircle(Color(0xFFFF7A00), radius, center, style = Stroke(3.0f))
-        }
-        ObstacleStyle.DESERT_MESA -> {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color(0xFFE4B46E), Color(0xFFB57249), Color(0xFF3E2212)),
-                    center = litCenter,
-                    radius = radius * 1.2f
-                ),
-                radius = radius,
-                center = center
-            )
-            drawCircle(Color(0x88FDE68A), radius * 0.72f, center, style = Stroke(2.2f))
-            drawCircle(Color(0x66F59E0B), radius * 0.44f, Offset(x - 4f, y - 4f), style = Stroke(1.8f))
-            drawCircle(Color(0xFFF59E0B), radius, center, style = Stroke(2.8f))
-        }
-        ObstacleStyle.ICE_GLACIER -> {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color(0xFFF0F9FF), Color(0xFF7DD3FC), Color(0xFF1E3A5F)),
-                    center = litCenter,
-                    radius = radius * 1.2f
-                ),
-                radius = radius,
-                center = center
-            )
-            drawCircle(Color(0x77FFFFFF), radius * 0.68f, center, style = Stroke(2.2f))
-            drawCircle(Color(0xCCFFFFFF), radius, center, style = Stroke(2.8f))
-        }
-        ObstacleStyle.FOREST_GROVE -> {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color(0xFF388E3C), Color(0xFF1B5E20), Color(0xFF0A2410)),
-                    center = litCenter,
-                    radius = radius * 1.2f
-                ),
-                radius = radius,
-                center = center
-            )
-            // Sub-canopy tree crowns for depth
-            for (k in 0 until 5) {
-                val a = k * 1.256f + x * 0.01f
-                val cx = x + cos(a) * radius * 0.42f
-                val cy = y + sin(a) * radius * 0.42f
-                drawCircle(Color(0x40000000), radius * 0.34f, Offset(cx + 5f, cy + 5f))
-                drawCircle(Color(0xFF2E7D32), radius * 0.33f, Offset(cx, cy))
-                drawCircle(Color(0x6666BB6A), radius * 0.18f, Offset(cx - 4f, cy - 4f))
-            }
-            drawCircle(Color(0xFF86EFAC).copy(alpha = 0.72f), radius, center, style = Stroke(2.5f))
-        }
-        ObstacleStyle.ASTEROID_ROCK -> {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color(0xFF94A3B8), Color(0xFF475569), Color(0xFF0F172A)),
-                    center = litCenter,
-                    radius = radius * 1.2f
-                ),
-                radius = radius,
-                center = center
-            )
-            drawCircle(Color(0x440F172A), radius * 0.24f, Offset(x + radius * 0.22f, y + radius * 0.16f))
-            drawCircle(Color(0xFF94A3B8), radius, center, style = Stroke(2.6f))
-        }
-        ObstacleStyle.MOUNTAIN_PEAK -> {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color(0xFFF8FAFC), Color(0xFF607078), Color(0xFF141E2B)),
-                    center = litCenter,
-                    radius = radius * 1.2f
-                ),
-                radius = radius,
-                center = center
-            )
-            drawCircle(Color(0x55FFFFFF), radius * 0.72f, center, style = Stroke(2.2f))
-            drawCircle(Color(0xAAFFFFFF), radius * 0.38f, Offset(x - radius * 0.12f, y - radius * 0.12f), style = Stroke(1.8f))
-            drawCircle(Color(0xFFCBD5E1), radius, center, style = Stroke(3.0f))
-        }
-        ObstacleStyle.ISLAND_ROCK -> {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color(0xFF4CAF50), Color(0xFF2D6A4F), Color(0xFF0D2B36)),
-                    center = litCenter,
-                    radius = radius * 1.2f
-                ),
-                radius = radius,
-                center = center
-            )
-            drawCircle(Color(0x55E9D8A6), radius * 0.92f, center, style = Stroke(3.2f))
-            drawCircle(Color(0xFF8BE9FD), radius, center, style = Stroke(2.6f))
         }
         ObstacleStyle.CRYSTAL_SPIRE -> {
             drawCircle(
                 brush = Brush.radialGradient(
-                    listOf(Color(0xFF9D4EDD), Color(0xFF4B1C8C), Color(0xFF13092B)),
+                    listOf(Color(0xAA00E5FF), Color(0x447B2CBF), Color.Transparent),
                     center = litCenter,
-                    radius = radius * 1.2f
+                    radius = radius * 0.90f
                 ),
-                radius = radius,
+                radius = radius * 0.90f,
                 center = center
             )
-            drawCircle(Color(0xAA00E5FF), radius * 0.72f, center, style = Stroke(2.5f))
-            drawCircle(CyanElectric, radius, center, style = Stroke(3.2f))
+            drawCircle(CyanElectric.copy(alpha = 0.65f), radius, center, style = Stroke(2.2f))
         }
         ObstacleStyle.ROOFTOP_TOWER -> {
-            val r = radius * 0.86f
+            val r = radius * 0.88f
             drawRoundRect(
                 brush = Brush.radialGradient(
-                    listOf(Color(0xFF334155), Color(0xFF1F2B47), Color(0xFF0B1120)),
+                    listOf(Color(0xCC475569), Color(0xCC28354E), Color(0xCC0F172A)),
                     center = litCenter,
-                    radius = radius * 1.2f
+                    radius = radius * 1.1f
                 ),
                 topLeft = Offset(x - r, y - r),
                 size = Size(r * 2f, r * 2f),
-                cornerRadius = CornerRadius(14f, 14f)
+                cornerRadius = CornerRadius(10f, 10f)
             )
-            drawRoundRect(Color(0xAA00E5FF), Offset(x - r, y - r), Size(r * 2f, r * 2f), CornerRadius(14f, 14f), style = Stroke(2.8f))
-            // Helipad ring
-            drawCircle(Color(0x66FFFFFF), radius * 0.48f, center, style = Stroke(2.0f))
-            drawCircle(Color(0xFFFF4D6D), 6.5f, center)
+            drawRoundRect(Color(0xAA38BDF8), Offset(x - r, y - r), Size(r * 2f, r * 2f), CornerRadius(10f, 10f), style = Stroke(2.2f))
+            // Helipad 'H' ring & aviation warning beacon
+            drawCircle(Color(0x66FDE047), radius * 0.42f, center, style = Stroke(2.0f))
+            drawCircle(Color(0xFFFF4D6D), 5.5f, center)
         }
         ObstacleStyle.FLOATING_MONOLITH -> {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color(0xFF38BDF8), Color(0xFF23395B), Color(0xFF0A1424)),
-                    center = litCenter,
-                    radius = radius * 1.2f
-                ),
-                radius = radius,
-                center = center
-            )
-            drawCircle(EmeraldRepair.copy(alpha = 0.35f), radius * 0.72f, center, style = Stroke(2.4f))
-            drawCircle(EmeraldRepair, radius, center, style = Stroke(2.8f))
+            drawCircle(EmeraldRepair.copy(alpha = 0.25f), radius * 0.72f, center, style = Stroke(2.0f))
+            drawCircle(EmeraldRepair.copy(alpha = 0.6f), radius, center, style = Stroke(2.2f))
         }
+        // Natural formations (MOUNTAIN_PEAK, DESERT_MESA, ICE_GLACIER, FOREST_GROVE, ISLAND_ROCK, ASTEROID_ROCK)
+        // are already sculpted with rock crags, snow caps, stippled foliage, and ray-marched cast shadows in the terrain map.
+        else -> Unit
     }
 }
 

@@ -92,7 +92,9 @@ fun ArenaPlayScreen(
     var renderTimeSec by remember { mutableFloatStateOf(0f) }
     val activeArenaId = snapshot?.arena
     val terrainBundle by produceState<BattlefieldTerrainBundle?>(
-        initialValue = activeArenaId?.let { BattlefieldTerrainGenerator.getCached(it, settings.environmentQuality) },
+        initialValue = activeArenaId?.let {
+            BattlefieldTerrainGenerator.getOrGenerateQuickPreview(ArenaCatalog.get(it), settings.environmentQuality)
+        },
         key1 = activeArenaId,
         key2 = settings.environmentQuality
     ) {
