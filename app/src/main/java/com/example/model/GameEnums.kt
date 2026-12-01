@@ -261,6 +261,25 @@ enum class VfxPreset(
     }
 }
 
+enum class EnvironmentQuality(
+    val id: Int,
+    val label: String,
+    val terrainTexSize: Int,
+    val maxParticles: Int,
+    val enableBloom: Boolean,
+    val enableFog: Boolean,
+    val detailTier: Int
+) {
+    LOW(0, "LOW", 512, 160, false, false, 0),
+    MEDIUM(1, "MEDIUM", 768, 300, true, false, 1),
+    HIGH(2, "HIGH", 1024, 450, true, true, 2),
+    ULTRA(3, "ULTRA", 1408, 650, true, true, 3);
+
+    companion object {
+        fun fromId(id: Int): EnvironmentQuality = entries.getOrElse(id) { HIGH }
+    }
+}
+
 enum class DamageStage {
     HEALTHY,
     LIGHT,     // 40% to <70%

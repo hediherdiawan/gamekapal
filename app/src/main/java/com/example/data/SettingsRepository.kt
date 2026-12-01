@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AircraftType
+import com.example.model.EnvironmentQuality
 import com.example.model.PlayerSettings
 import com.example.model.VfxPreset
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +31,7 @@ class SettingsRepository(private val context: Context) {
         val CAMERA_SHAKE = booleanPreferencesKey("camera_shake")
         val FPS_LIMIT_60 = booleanPreferencesKey("fps_limit_60")
         val VFX_PRESET = intPreferencesKey("vfx_preset")
+        val ENV_QUALITY = intPreferencesKey("environment_quality")
         val COMPACT_SMALL_SCREEN = booleanPreferencesKey("force_compact_small_screen")
         val HOST_TICK_RATE = intPreferencesKey("host_tick_rate")
         val HOST_SNAPSHOT_RATE = intPreferencesKey("host_snapshot_rate")
@@ -49,6 +51,7 @@ class SettingsRepository(private val context: Context) {
             cameraShakeEnabled = prefs[Keys.CAMERA_SHAKE] ?: true,
             fpsLimit60 = prefs[Keys.FPS_LIMIT_60] ?: true,
             vfxPreset = VfxPreset.fromId(prefs[Keys.VFX_PRESET] ?: VfxPreset.ULTRA_REALISTIK.id),
+            environmentQuality = EnvironmentQuality.fromId(prefs[Keys.ENV_QUALITY] ?: EnvironmentQuality.HIGH.id),
             compactSmallScreen = prefs[Keys.COMPACT_SMALL_SCREEN] ?: false,
             hostTickRate = prefs[Keys.HOST_TICK_RATE] ?: 30,
             hostSnapshotRate = prefs[Keys.HOST_SNAPSHOT_RATE] ?: 15
@@ -70,6 +73,7 @@ class SettingsRepository(private val context: Context) {
                 cameraShakeEnabled = prefs[Keys.CAMERA_SHAKE] ?: true,
                 fpsLimit60 = prefs[Keys.FPS_LIMIT_60] ?: true,
                 vfxPreset = VfxPreset.fromId(prefs[Keys.VFX_PRESET] ?: VfxPreset.ULTRA_REALISTIK.id),
+                environmentQuality = EnvironmentQuality.fromId(prefs[Keys.ENV_QUALITY] ?: EnvironmentQuality.HIGH.id),
                 compactSmallScreen = prefs[Keys.COMPACT_SMALL_SCREEN] ?: false,
                 hostTickRate = prefs[Keys.HOST_TICK_RATE] ?: 30,
                 hostSnapshotRate = prefs[Keys.HOST_SNAPSHOT_RATE] ?: 15
@@ -87,6 +91,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.CAMERA_SHAKE] = next.cameraShakeEnabled
             prefs[Keys.FPS_LIMIT_60] = next.fpsLimit60
             prefs[Keys.VFX_PRESET] = next.vfxPreset.id
+            prefs[Keys.ENV_QUALITY] = next.environmentQuality.id
             prefs[Keys.COMPACT_SMALL_SCREEN] = next.compactSmallScreen
             prefs[Keys.HOST_TICK_RATE] = next.hostTickRate.coerceIn(20, 45)
             prefs[Keys.HOST_SNAPSHOT_RATE] = next.hostSnapshotRate.coerceIn(10, 20)

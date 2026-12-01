@@ -32,6 +32,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -48,12 +49,16 @@ import com.example.network.ConnectionStatus
 import com.example.ui.SessionRole
 import com.example.ui.components.ArenaCanvas
 import com.example.ui.components.ArenaHudOverlay
+import com.example.ui.components.BattlefieldTerrainBundle
+import com.example.ui.components.BattlefieldTerrainGenerator
 import com.example.ui.components.VfxController
 import com.example.ui.theme.CyanElectric
 import com.example.ui.theme.DangerRed
 import com.example.ui.theme.GoldSolar
 import com.example.ui.theme.SkyDeep
 import com.example.ui.theme.SkyPanel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ArenaPlayScreen(
@@ -85,9 +90,24 @@ fun ArenaPlayScreen(
 
     val vfxController = remember { VfxController() }
     var renderTimeSec by remember { mutableFloatStateOf(0f) }
+    val activeArenaId = snapshot?.arena
+    val terrainBundle by produceState<BattlefieldTerrainBundle?>(
+        initialValue = activeArenaId?.let { BattlefieldTerrainGenerator.getCached(it, settings.environmentQuality) },
+        key1 = activeArenaId,
+        key2 = settings.environmentQuality
+    ) {
+        if (activeArenaId != null) {
+            val cached = BattlefieldTerrainGenerator.getCached(activeArenaId, settings.environmentQuality)
+            value = cached ?: withContext(Dispatchers.Default) {
+                BattlefieldTerrainGenerator.generate(ArenaCatalog.get(activeArenaId), settings.environmentQuality)
+            }
+        } else {
+            value = null
+        }
+    }
 
     // Dedicated render frame loop targeting 60 FPS (or 30 FPS power-saver cap)
-    LaunchedEffect(snapshot, settings.fpsLimit60, settings.vfxPreset) {
+    LaunchedEffect(snapshot, settings.fpsLimit60, settings.vfxPreset, settings.environmentQuality) {
         var lastNs = System.nanoTime()
         val minFrameNs = if (settings.fpsLimit60) 16_000_000L else 33_000_000L
         var lastDrawnNs = 0L
@@ -102,7 +122,13 @@ fun ArenaPlayScreen(
                     val snap = snapshot
                     if (snap != null) {
                         val arena = ArenaCatalog.get(snap.arena)
-                        vfxController.consumeEvents(snap.events, snap.players, settings.vfxPreset, localPlayerId)
+                        vfxController.consumeEvents(
+                            events = snap.events,
+                            players = snap.players,
+                            preset = settings.vfxPreset,
+                            localPlayerId = localPlayerId,
+                            envQuality = settings.environmentQuality
+                        )
                         vfxController.emitContinuousEffects(
                             players = snap.players,
                             inWaterCheck = { x, y -> arena.isInWater(x, y) },
@@ -125,7 +151,9 @@ fun ArenaPlayScreen(
                 cameraShakeEnabled = settings.cameraShakeEnabled,
                 autoAimEnabled = settings.autoAim,
                 compactView = compactMode,
-                timeSec = renderTimeSec
+                timeSec = renderTimeSec,
+                envQuality = settings.environmentQuality,
+                terrainBundle = terrainBundle
             )
             val isHostRole = role == SessionRole.LAN_HOST || role == SessionRole.ONLINE_HOST
             ArenaHudOverlay(

@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.example.model.AnomalyType
 import com.example.model.DamageStage
+import com.example.model.EnvironmentQuality
 import com.example.model.GameEvent
 import com.example.model.GameEventType
 import com.example.model.PlayerSnapshot
@@ -42,6 +43,7 @@ class VfxController {
     private val processedEventSeqs = HashSet<Int>()
     var shakeIntensity: Float = 0f
         private set
+    private var maxParticleBudget: Int = EnvironmentQuality.HIGH.maxParticles
 
     fun clear() {
         particles.clear()
@@ -49,7 +51,14 @@ class VfxController {
         shakeIntensity = 0f
     }
 
-    fun consumeEvents(events: List<GameEvent>, players: List<PlayerSnapshot>, preset: VfxPreset, localPlayerId: Int) {
+    fun consumeEvents(
+        events: List<GameEvent>,
+        players: List<PlayerSnapshot>,
+        preset: VfxPreset,
+        localPlayerId: Int,
+        envQuality: EnvironmentQuality = EnvironmentQuality.HIGH
+    ) {
+        maxParticleBudget = envQuality.maxParticles
         val scale = preset.particleScale
         for (ev in events) {
             if (!processedEventSeqs.add(ev.seq)) continue
@@ -306,12 +315,12 @@ class VfxController {
         targetX: Float = Float.NaN,
         targetY: Float = Float.NaN
     ) {
-        if (particles.size > 320) return
+        if (particles.size >= maxParticleBudget) return
         particles += VfxParticle(x, y, vx, vy, radius, color, ttl, ttl, isWaterFoam = isWaterFoam, targetX = targetX, targetY = targetY)
     }
 
     private fun addRing(x: Float, y: Float, color: Color, maxRadius: Float, ttl: Float) {
-        if (particles.size > 320) return
+        if (particles.size >= maxParticleBudget) return
         particles += VfxParticle(x, y, 0f, 0f, 2f, color, ttl, ttl, isRing = true, ringMaxRadius = maxRadius)
     }
 }

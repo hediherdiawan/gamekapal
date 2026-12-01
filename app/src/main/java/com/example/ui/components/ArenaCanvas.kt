@@ -23,10 +23,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import com.example.model.ArenaCatalog
-import com.example.model.ArenaId
 import com.example.model.DamageStage
 import com.example.model.DropSnapshot
 import com.example.model.DropType
+import com.example.model.EnvironmentQuality
 import com.example.model.GameMode
 import com.example.model.PlayerSnapshot
 import com.example.model.ProjectileSnapshot
@@ -55,6 +55,8 @@ fun ArenaCanvas(
     autoAimEnabled: Boolean = false,
     compactView: Boolean = true,
     timeSec: Float,
+    envQuality: EnvironmentQuality = EnvironmentQuality.HIGH,
+    terrainBundle: BattlefieldTerrainBundle? = null,
     modifier: Modifier = Modifier
 ) {
     val textMeasurer = rememberTextMeasurer()
@@ -77,16 +79,32 @@ fun ArenaCanvas(
             (Random.nextFloat() - 0.5f) * 2f * vfxController.shakeIntensity
         } else 0f
 
-        drawArenaBackgroundBackdrop(snapshot.arena, vfxPreset, timeSec)
+        drawArenaBackgroundBackdrop(snapshot.arena, vfxPreset, timeSec, envQuality)
 
         val offsetX = size.width * 0.5f - camTargetX * scaleFactor + shakeX
         val offsetY = size.height * 0.5f - camTargetY * scaleFactor + shakeY
+        val viewW = size.width / scaleFactor
+        val viewH = size.height / scaleFactor
+        val camLeft = -offsetX / scaleFactor
+        val camTop = -offsetY / scaleFactor
 
         withTransform({
             translate(left = offsetX, top = offsetY)
             scale(scaleX = scaleFactor, scaleY = scaleFactor, pivot = Offset.Zero)
         }) {
-            drawArenaEnvironmentRich(arena, snapshot, vfxPreset, timeSec, textMeasurer)
+            drawArenaEnvironmentRich(
+                arena = arena,
+                snapshot = snapshot,
+                vfxPreset = vfxPreset,
+                timeSec = timeSec,
+                textMeasurer = textMeasurer,
+                terrainBundle = terrainBundle,
+                envQuality = envQuality,
+                camLeft = camLeft,
+                camTop = camTop,
+                viewW = viewW,
+                viewH = viewH
+            )
 
             // Draw drops
             for (drop in snapshot.drops) {
@@ -170,16 +188,15 @@ fun ArenaCanvas(
             }
         }
 
-        // Atmospheric overlays (snowfall, rain, drifting clouds)
-        if (vfxPreset != VfxPreset.MINIM_KILATAN) {
-            when (snapshot.arena) {
-                ArenaId.FLOODED_CITY, ArenaId.MOVING_OCEAN -> drawLightRainOverlay(timeSec)
-                ArenaId.FROZEN_TUNDRA -> drawSnowfallOverlay(timeSec, vfxPreset == VfxPreset.ULTRA_REALISTIK)
-                else -> if (vfxPreset == VfxPreset.PENUH || vfxPreset == VfxPreset.ULTRA_REALISTIK) {
-                    drawDriftingCloudsOverlay(camTargetX, camTargetY, timeSec)
-                }
-            }
-        }
+        // Atmospheric fog, volcanic ash/embers, desert sandstorm haze, snowfall, rain
+        drawEnvironmentWeatherOverlay(
+            arenaId = snapshot.arena,
+            camX = camTargetX,
+            camY = camTargetY,
+            envQuality = envQuality,
+            vfxPreset = vfxPreset,
+            timeSec = timeSec
+        )
     }
 }
 
@@ -569,43 +586,4 @@ private fun DrawScope.drawPlayerWithHud(
         )
     )
     drawText(nameTag, topLeft = Offset(p.x - nameTag.size.width * 0.5f, barY - (if (compactView) 13f else 18f)))
-}
-
-private fun DrawScope.drawLightRainOverlay(timeSec: Float) {
-    val shift = (timeSec * 520f) % 160f
-    var x = -100f
-    while (x < size.width + 100f) {
-        var y = -160f + shift
-        while (y < size.height + 160f) {
-            drawLine(
-                color = Color(0x2890E0EF),
-                start = Offset(x, y),
-                end = Offset(x - 14f, y + 26f),
-                strokeWidth = 1.4f
-            )
-            y += 140f
-        }
-        x += 120f
-    }
-}
-
-private fun DrawScope.drawSnowfallOverlay(timeSec: Float, ultra: Boolean) {
-    val count = if (ultra) 55 else 25
-    for (i in 0 until count) {
-        val sx = ((i * 173f + sin(timeSec + i) * 35f) % size.width + size.width) % size.width
-        val sy = ((i * 97f + timeSec * (65f + (i % 4) * 18f)) % size.height)
-        drawCircle(Color.White.copy(alpha = 0.55f), radius = if (i % 3 == 0) 3.2f else 2f, center = Offset(sx, sy))
-    }
-}
-
-private fun DrawScope.drawDriftingCloudsOverlay(camX: Float, camY: Float, timeSec: Float) {
-    for (i in 0 until 6) {
-        val cx = ((i * 390f - camX * 0.25f + timeSec * 14f) % (size.width + 400f) + (size.width + 400f)) % (size.width + 400f) - 200f
-        val cy = ((i * 220f - camY * 0.2f) % (size.height + 300f) + (size.height + 300f)) % (size.height + 300f) - 150f
-        drawCircle(
-            brush = Brush.radialGradient(listOf(Color(0x16FFFFFF), Color.Transparent), center = Offset(cx, cy), radius = 140f),
-            radius = 140f,
-            center = Offset(cx, cy)
-        )
-    }
 }

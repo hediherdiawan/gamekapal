@@ -13,6 +13,7 @@ data class PlayerSettings(
     val cameraShakeEnabled: Boolean = true,
     val fpsLimit60: Boolean = true,
     val vfxPreset: VfxPreset = VfxPreset.ULTRA_REALISTIK,
+    val environmentQuality: EnvironmentQuality = EnvironmentQuality.HIGH,
     val compactSmallScreen: Boolean = false,
     val hostTickRate: Int = 30,
     val hostSnapshotRate: Int = 15

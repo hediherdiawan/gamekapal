@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.model.EnvironmentQuality
 import com.example.model.PlayerSettings
 import com.example.model.VfxPreset
 import com.example.ui.theme.CyanElectric
@@ -187,6 +188,40 @@ fun SettingsScreen(
                         text = presetDesc,
                         style = MaterialTheme.typography.labelSmall,
                         color = if (settings.vfxPreset == VfxPreset.ULTRA_REALISTIK) CyanElectric else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Text("Kualitas Environment & Terrain", style = MaterialTheme.typography.bodyMedium)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        EnvironmentQuality.entries.forEach { eq ->
+                            FilterChip(
+                                selected = settings.environmentQuality == eq,
+                                onClick = { onUpdateSettings { it.copy(environmentQuality = eq) } },
+                                label = { Text(eq.label, style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier.testTag("env_quality_${eq.name.lowercase()}")
+                            )
+                        }
+                    }
+                    val envDesc = when (settings.environmentQuality) {
+                        EnvironmentQuality.LOW ->
+                            "LOW (512px): terrain ringan tanpa kabut/properti tambahan untuk FPS maksimal."
+                        EnvironmentQuality.MEDIUM ->
+                            "MEDIUM (768px): kontur terrain, cahaya terarah, ombak & cuaca dasar seimbang."
+                        EnvironmentQuality.HIGH ->
+                            "HIGH (1024px): relief penuh, pepohonan, reruntuhan, kawah & kabut atmosferik (direkomendasikan)."
+                        EnvironmentQuality.ULTRA ->
+                            "ULTRA (1408px): tekstur terrain paling tajam, detail penuh, embun & bloom maksimal."
+                    }
+                    Text(
+                        text = envDesc,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (settings.environmentQuality == EnvironmentQuality.HIGH || settings.environmentQuality == EnvironmentQuality.ULTRA) {
+                            CyanElectric
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                     )
 
                     Text("SIMULASI SERVER LAN (HOST)", style = MaterialTheme.typography.labelLarge, color = VioletAnomaly)
